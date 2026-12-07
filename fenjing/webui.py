@@ -162,7 +162,12 @@ class CrackTaskThread(BaseCrackTaskThread):
         self.submitter: Union[Submitter, None] = None
         self.full_payload_gen: Union[FullPayloadGen, None] = None
         self.cracker: Union[Cracker, None] = None
-        self.requester = HTTPRequester(interval=interval, user_agent=DEFAULT_USER_AGENT)
+        self.requester = HTTPRequester(
+            interval=interval,
+            user_agent=DEFAULT_USER_AGENT,
+            extra_params_querystr=options.extra_params_querystr,
+            extra_data_querystr=options.extra_data_querystr,
+        )
 
     def run(self):
         for input_field in self.form["inputs"]:
@@ -200,7 +205,12 @@ class CrackPathTaskThread(BaseCrackTaskThread):
         self.submitter: Union[Submitter, None] = None
         self.full_payload_gen: Union[FullPayloadGen, None] = None
         self.cracker: Union[Cracker, None]
-        self.requester = HTTPRequester(interval=interval, user_agent=DEFAULT_USER_AGENT)
+        # 路径请求固定为GET，额外POST参数没有意义，不传
+        self.requester = HTTPRequester(
+            interval=interval,
+            user_agent=DEFAULT_USER_AGENT,
+            extra_params_querystr=options.extra_params_querystr,
+        )
 
     def run(self):
         self.submitter = PathSubmitter(self.url, self.requester, self.callback)
@@ -235,7 +245,12 @@ class CrackJsonTaskThread(BaseCrackTaskThread):
         self.submitter: Union[Submitter, None] = None
         self.full_payload_gen: Union[FullPayloadGen, None] = None
         self.cracker: Union[Cracker, None]
-        self.requester = HTTPRequester(interval=interval, user_agent=DEFAULT_USER_AGENT)
+        # JSON请求体和额外POST参数不能共存，不传
+        self.requester = HTTPRequester(
+            interval=interval,
+            user_agent=DEFAULT_USER_AGENT,
+            extra_params_querystr=options.extra_params_querystr,
+        )
 
     def run(self):
         json_obj = json.loads(self.json_data)
@@ -267,7 +282,12 @@ class ScanTaskThread(BaseCrackTaskThread):
         self.submitter: Union[Submitter, None] = None
         self.full_payload_gen: Union[FullPayloadGen, None] = None
         self.cracker: Union[Cracker, None] = None
-        self.requester = HTTPRequester(interval=interval, user_agent=DEFAULT_USER_AGENT)
+        self.requester = HTTPRequester(
+            interval=interval,
+            user_agent=DEFAULT_USER_AGENT,
+            extra_params_querystr=options.extra_params_querystr,
+            extra_data_querystr=options.extra_data_querystr,
+        )
 
     def run(self):
         url_forms = (
@@ -367,6 +387,12 @@ def parse_options(request_form) -> Options:
         options.detect_waf_keywords = DetectWafKeywords(
             request_form.get("detect_waf_keywords", None)
         )
+    keywords = request_form.get("waf_keywords", "").replace("，", ",")
+    options.waf_keywords = tuple(
+        keyword.strip() for keyword in keywords.split(",") if keyword.strip()
+    )
+    options.extra_params_querystr = request_form.get("extra_params") or None
+    options.extra_data_querystr = request_form.get("extra_data") or None
     return options
 
 

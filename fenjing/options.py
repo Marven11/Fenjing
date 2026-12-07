@@ -22,3 +22,5 @@ class Options:
     autofix_500: AutoFix500Code = AutoFix500Code.ENABLED
     detect_waf_keywords: DetectWafKeywords = DetectWafKeywords.NONE
     waf_keywords: Sequence[str] = tuple()
+    extra_params_querystr: Union[str, None] = None
+    extra_data_querystr: Union[str, None] = None

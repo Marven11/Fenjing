@@ -10,6 +10,7 @@ import threading
 import unittest
 import os
 import requests
+from bs4 import BeautifulSoup
 from fenjing import webui, const
 
 WEBUI_URL = "http://127.0.0.1:11451"
@@ -29,6 +30,97 @@ class TestWebui(unittest.TestCase):
         resp = requests.get(WEBUI_URL)
         self.assertEqual(resp.status_code, 200)
         self.assertIn("<!DOCTYPE html>", resp.text)
+
+    def test_form_fields(self):
+        for path in ["/", "/crack-path", "/crack-json", "/scan"]:
+            resp = requests.get(WEBUI_URL + path)
+            self.assertEqual(resp.status_code, 200)
+            soup = BeautifulSoup(resp.text, "html.parser")
+            # 每个下拉框的选项值都要和parse_options使用的枚举一致
+            for field, enum in [
+                ("detect_mode", const.DetectMode),
+                ("environment", const.TemplateEnvironment),
+                ("detect_waf_keywords", const.DetectWafKeywords),
+            ]:
+                values = [
+                    option["value"]
+                    for option in soup.select(f'select[name="{field}"] option')
+                ]
+                self.assertEqual(sorted(values), sorted(m.value for m in enum))
+                for value in values:
+                    options = webui.parse_options({field: value})
+                    self.assertEqual(getattr(options, field), enum(value))
+            for field in ["waf_keywords", "extra_params"]:
+                self.assertIsNotNone(soup.select_one(f'input[name="{field}"]'))
+            # crack-path只发GET请求，crack-json带上额外POST参数后JSON请求体会发不出去，
+            # 所以这两个页面不提供额外POST参数
+            if path in ("/", "/scan"):
+                self.assertIsNotNone(soup.select_one('input[name="extra_data"]'))
+            else:
+                self.assertIsNone(soup.select_one('input[name="extra_data"]'))
+
+    def test_parse_options(self):
+        options = webui.parse_options(
+            {
+                "detect_mode": "fast",
+                "environment": "jinja2",
+                "replaced_keyword_strategy": "doubletapping",
+                "detect_waf_keywords": "fast",
+                "waf_keywords": " hacker!!!! , flag，os, ",
+                "extra_params": "submit=submit&a=1",
+                "extra_data": "b=2",
+            }
+        )
+        self.assertEqual(options.detect_mode, const.DetectMode.FAST)
+        self.assertEqual(options.environment, const.TemplateEnvironment.JINJA2)
+        self.assertEqual(
+            options.replaced_keyword_strategy,
+            const.ReplacedKeywordStrategy.DOUBLETAPPING,
+        )
+        self.assertEqual(options.detect_waf_keywords, const.DetectWafKeywords.FAST)
+        self.assertEqual(options.waf_keywords, ("hacker!!!!", "flag", "os"))
+        self.assertEqual(options.extra_params_querystr, "submit=submit&a=1")
+        self.assertEqual(options.extra_data_querystr, "b=2")
+
+    def test_parse_options_blank(self):
+        options = webui.parse_options({"waf_keywords": " , ，", "extra_params": ""})
+        self.assertEqual(options.waf_keywords, tuple())
+        self.assertIsNone(options.extra_params_querystr)
+        self.assertIsNone(options.extra_data_querystr)
+
+    def test_task_requester_extra_params(self):
+        options = webui.Options(
+            extra_params_querystr="submit=submit&a=1", extra_data_querystr="b=2"
+        )
+        crack_task = webui.CrackTaskThread(
+            url=VULUNSERVER_URL,
+            form={"action": "/", "method": "GET", "inputs": {"name"}},
+            interval=0.0,
+            options=options,
+        )
+        crack_path_task = webui.CrackPathTaskThread(
+            url=VULUNSERVER_URL, interval=0.0, options=options
+        )
+        crack_json_task = webui.CrackJsonTaskThread(
+            url=VULUNSERVER_URL,
+            method="POST",
+            json_data="{}",
+            key="key",
+            interval=0.0,
+            options=options,
+        )
+        scan_task = webui.ScanTaskThread(
+            url=VULUNSERVER_URL, interval=0.0, options=options
+        )
+        for task in [crack_task, crack_path_task, crack_json_task, scan_task]:
+            self.assertEqual(
+                task.requester.extra_params, {"submit": ["submit"], "a": ["1"]}
+            )
+        for task in [crack_task, scan_task]:
+            self.assertEqual(task.requester.extra_data, {"b": ["2"]})
+        # crack-path只发GET请求，crack-json的请求体是JSON，这两个任务忽略额外POST参数
+        for task in [crack_path_task, crack_json_task]:
+            self.assertEqual(task.requester.extra_data, {})
 
     def wait_for_task(self, task_id, task_type, max_time=60):
         start_time = time.perf_counter()
@@ -108,6 +200,16 @@ class TestWebui(unittest.TestCase):
                 "type": "crack-path",
                 "url": VULUNSERVER_URL + "/crackpath/",
                 "interval": "0.02",
+            }
+        )
+
+    def test_crack_path_extra_params(self):
+        self.general_task_test(
+            {
+                "type": "crack-path",
+                "url": VULUNSERVER_URL + "/crackpath-extra/",
+                "interval": "0.02",
+                "extra_params": "debug=1",
             }
         )
 
