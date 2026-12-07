@@ -33,7 +33,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.crack.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.crack.invoke(ctx)
@@ -43,7 +43,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.crack_path.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.crack_path.invoke(ctx)
@@ -53,7 +53,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.crack_json.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.crack_json.invoke(ctx)
@@ -63,7 +63,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.scan.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.scan.invoke(ctx)
@@ -73,7 +73,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.crack_request.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.crack_request.invoke(ctx)
@@ -84,7 +84,7 @@ class TestCLI(unittest.TestCase):
         ctx.params = {
             param.name: param.default
             for param in cli.crack_keywords.get_params(ctx)
-            if param.name != "help"
+            if param.expose_value
         }
         ctx.params.update(params)
         cli.crack_keywords.invoke(ctx)
